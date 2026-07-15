@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A.M.A.D.O.U. // Research Core</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050a10;
+    --panel:#0b141d;
+    --panel-2:#0e1a24;
+    --border:rgba(79,216,255,0.22);
+    --border-bright:rgba(79,216,255,0.55);
+    --cyan:#4fd8ff;
+    --cyan-dim:#1d5c74;
+    --amber:#ffa23e;
+    --amber-dim:#7a4f1c;
+    --text:#dcf3fa;
+    --text-muted:#5e7a8c;
+    --danger:#ff4b4b;
+    --success:#3ef2a0;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(ellipse at 50% -10%, #0d2230 0%, var(--bg) 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Rajdhani', sans-serif;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+  }
+  ::selection{ background:var(--cyan); color:#02090c; }
+
+  .scanlines{
+    position:fixed; inset:0; pointer-events:none; z-index:50;
+    background:repeating-linear-gradient(
+      to bottom, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px,
+      transparent 1px, transparent 3px
+    );
+    mix-blend-mode:overlay;
+  }
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:49;
+    box-shadow: inset 0 0 160px rgba(0,0,0,0.75);
+  }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 26px;
+    border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg, rgba(79,216,255,0.05), transparent);
+    flex-shrink:0;
+  }
+  .brand{ display:flex; flex-direction:column; line-height:1.05; }
+  .brand .name{
+    font-family:'Orbitron', sans-serif; font-weight:900; font-size:22px;
+    letter-spacing:6px; color:var(--cyan);
+    text-shadow:0 0 18px rgba(79,216,255,0.55);
+  }
+  .brand .sub{ font-size:11px; letter-spacing:3px; color:var(--text-muted); margin-top:4px; }
+  .status-cluster{ display:flex; align-items:center; gap:22px; }
+  .clock{
+    font-family:'JetBrains Mono', monospace; font-size:14px; color:var(--text-muted);
+    letter-spacing:1px;
+  }
+  .status-pill{
+    font-family:'Orbitron', sans-serif; font-size:11px; letter-spacing:2px;
+    padding:7px 16px; border-radius:2px;
+    border:1px solid var(--border-bright);
+    color:var(--cyan);
+    position:relative;
+    background:rgba(79,216,255,0.06);
+  }
+  .status-pill::before{
+    content:''; position:absolute; left:8px; top:50%; transform:translateY(-50%);
+    width:6px; height:6px; border-radius:50%; background:var(--cyan);
+    box-shadow:0 0 8px var(--cyan);
+  }
+  .status-pill{ padding-left:24px; }
+  .status-pill.active{ color:var(--amber); border-color:var(--amber); background:rgba(255,162,62,0.08); }
+  .status-pill.active::before{ background:var(--amber); box-shadow:0 0 8px var(--amber); animation:blink 1s infinite; }
+  .status-pill.complete{ color:var(--success); border-color:var(--success); background:rgba(62,242,160,0.08); }
+  .status-pill.complete::before{ background:var(--success); box-shadow:0 0 8px var(--success); }
+  .status-pill.error{ color:var(--danger); border-color:var(--danger); background:rgba(255,75,75,0.08); }
+  .status-pill.error::before{ background:var(--danger); box-shadow:0 0 8px var(--danger); }
+  @keyframes blink{ 50%{ opacity:0.25; } }
+
+  .app{
+    flex:1; display:grid;
+    grid-template-columns: 1fr 300px;
+    grid-template-rows: 1fr;
+    gap:1px;
+    background:var(--border);
+    overflow:hidden;
+  }
+  .col-main{ display:flex; flex-direction:column; background:var(--bg); overflow:hidden; }
+  .col-rail{ background:var(--bg); display:flex; flex-direction:column; overflow-y:auto; }
+
+  .hud-wrap{
+    position:relative; flex-shrink:0;
+    height:40vh; min-height:260px;
+    display:flex; align-items:center; justify-content:center;
+    border-bottom:1px solid var(--border);
+  }
+  .sweep{
+    position:absolute; width:260px; height:260px; border-radius:50%;
+    background:conic-gradient(from 0deg, rgba(79,216,255,0.20), transparent 28%, transparent 100%);
+    animation:spin 4.5s linear infinite;
+    mix-blend-mode:screen;
+    filter:blur(1px);
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .hud-core{ width:min(42vw, 380px); height:min(42vw, 380px); position:relative; z-index:2; overflow:visible; }
+  .ring{ fill:none; stroke:var(--border); }
+  .ring.dashed{ stroke-dasharray:2 6; }
+  .core-pulse{
+    fill:var(--cyan); opacity:0.85;
+    animation:breathe 2.6s ease-in-out infinite;
+    filter:drop-shadow(0 0 10px var(--cyan));
+    transition:fill 0.4s;
+  }
+  .core-pulse.active{ fill:var(--amber); filter:drop-shadow(0 0 16px var(--amber)); }
+  @keyframes breathe{ 0%,100%{ opacity:0.55; r:14; } 50%{ opacity:1; r:18; } }
+
+  .flow-arc{
+    fill:none; stroke:var(--cyan-dim); stroke-width:1.4;
+    stroke-dasharray:6 5; opacity:0.4;
+  }
+  .flow-arc.flowing{
+    stroke:var(--amber); opacity:1;
+    animation:dash 1s linear infinite;
+    filter:drop-shadow(0 0 4px var(--amber));
+  }
+  @keyframes dash{ to{ stroke-dashoffset:-22; } }
+
+  .node-group{ cursor:default; }
+  .node-outer{ fill:var(--panel); stroke:var(--border-bright); stroke-width:1.5; transition:all 0.4s; }
+  .node-group.active .node-outer{
+    stroke:var(--amber); fill:rgba(255,162,62,0.12);
+    filter:drop-shadow(0 0 10px var(--amber));
+  }
+  .node-group.done .node-outer{ stroke:var(--success); fill:rgba(62,242,160,0.10); }
+  .node-icon{ fill:var(--cyan); stroke:var(--cyan); transition:fill 0.4s, stroke 0.4s; }
+  .node-group.active .node-icon{ fill:var(--amber); stroke:var(--amber); }
+  .node-group.done .node-icon{ fill:var(--success); stroke:var(--success); }
+  .node-label{
+    font-family:'Orbitron', sans-serif; font-size:9px; fill:var(--text-muted);
+    letter-spacing:1.5px; text-anchor:middle; transition:fill 0.4s;
+  }
+  .node-group.active .node-label{ fill:var(--amber); }
+  .node-group.done .node-label{ fill:var(--success); }
+
+  .panel-header{
+    font-family:'Orbitron', sans-serif; font-size:11px; letter-spacing:3px;
+    color:var(--text-muted); padding:10px 18px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between; flex-shrink:0;
+  }
+  .console{
+    flex:1; overflow-y:auto; padding:14px 18px;
+    font-family:'JetBrains Mono', monospace; font-size:12.5px; line-height:1.65;
+    min-height:80px;
+  }
+  .console .line{ color:var(--text-muted); white-space:pre-wrap; word-break:break-word; }
+  .console .line::before{ content:'> '; color:var(--cyan-dim); }
+  .console .line.hi{ color:var(--cyan); }
+  .console .line.err{ color:var(--danger); }
+  .console .empty{ color:var(--text-muted); opacity:0.5; font-style:italic; }
+
+  .report{
+    display:none; flex-direction:column; border-top:1px solid var(--border);
+    max-height:26vh;
+  }
+  .report.show{ display:flex; }
+  .report-body{
+    flex:1; overflow-y:auto; padding:16px 18px;
+    font-family:'JetBrains Mono', monospace; font-size:12px; line-height:1.6;
+    color:var(--text); white-space:pre-wrap;
+  }
+  .dl-btn{
+    font-family:'Orbitron', sans-serif; font-size:10px; letter-spacing:1.5px;
+    color:var(--cyan); background:transparent; border:1px solid var(--border-bright);
+    padding:6px 12px; cursor:pointer; border-radius:2px;
+  }
+  .dl-btn:hover{ background:rgba(79,216,255,0.1); }
+
+  /* ---------- CODE PANEL ---------- */
+  .code-panel{
+    display:none; flex-direction:column; border-top:1px solid var(--border);
+    max-height:32vh;
+  }
+  .code-panel.show{ display:flex; }
+  .code-body{
+    overflow-y:auto; padding:14px 18px;
+    font-family:'JetBrains Mono', monospace; font-size:12px; line-height:1.55;
+    color:var(--amber); white-space:pre-wrap; background:rgba(255,162,62,0.04);
+    max-height:16vh;
+  }
+  .code-actions{
+    display:flex; gap:10px; padding:10px 18px;
+    border-top:1px solid var(--border); align-items:center;
+  }
+  .run-btn{
+    font-family:'Orbitron', sans-serif; font-size:11px; letter-spacing:2px;
+    color:#02090c; background:var(--success); border:none; padding:8px 20px;
+    border-radius:2px; cursor:pointer;
+  }
+  .run-btn:hover{ filter:brightness(1.1); }
+  .run-btn:disabled{ background:var(--panel-2); color:var(--text-muted); cursor:not-allowed; }
+  .skip-btn{
+    font-family:'Orbitron', sans-serif; font-size:11px; letter-spacing:2px;
+    color:var(--text-muted); background:transparent; border:1px solid var(--border);
+    padding:8px 16px; border-radius:2px; cursor:pointer;
+  }
+  .skip-btn:hover{ border-color:var(--border-bright); color:var(--text); }
+  .exec-note{ font-size:10.5px; color:var(--text-muted); font-family:'JetBrains Mono', monospace; }
+  .exec-output{
+    display:none; padding:12px 18px; border-top:1px solid var(--border);
+    font-family:'JetBrains Mono', monospace; font-size:11.5px; line-height:1.6;
+    white-space:pre-wrap; max-height:14vh; overflow-y:auto;
+  }
+  .exec-output.show{ display:block; }
+  .exec-output .stdout{ color:var(--success); }
+  .exec-output .stderr{ color:var(--danger); margin-top:6px; }
+  .exec-output .meta{ color:var(--text-muted); margin-bottom:6px; }
+
+  .agent-card{
+    padding:16px 18px; border-bottom:1px solid var(--border);
+    transition:background 0.4s;
+  }
+  .agent-card.active{ background:rgba(255,162,62,0.06); }
+  .agent-card.done{ background:rgba(62,242,160,0.05); }
+  .agent-top{ display:flex; align-items:center; justify-content:space-between; }
+  .agent-name{
+    font-family:'Orbitron', sans-serif; font-size:12.5px; letter-spacing:2px; color:var(--cyan);
+  }
+  .agent-card.active .agent-name{ color:var(--amber); }
+  .agent-card.done .agent-name{ color:var(--success); }
+  .agent-state{
+    font-family:'JetBrains Mono', monospace; font-size:9.5px; letter-spacing:1px;
+    color:var(--text-muted); border:1px solid var(--border); padding:2px 7px; border-radius:2px;
+  }
+  .agent-card.active .agent-state{ color:var(--amber); border-color:var(--amber); }
+  .agent-card.done .agent-state{ color:var(--success); border-color:var(--success); }
+  .agent-role{ font-size:10.5px; color:var(--text-muted); margin-top:4px; letter-spacing:0.5px; }
+  .agent-bar{ margin-top:10px; height:2px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden; }
+  .agent-bar-fill{ height:100%; width:0%; background:var(--cyan); transition:width 0.5s; }
+  .agent-card.active .agent-bar-fill{ background:var(--amber); width:60%; animation:load 1.4s ease-in-out infinite; }
+  .agent-card.done .agent-bar-fill{ background:var(--success); width:100%; }
+  @keyframes load{ 0%{ width:15%; } 50%{ width:75%; } 100%{ width:15%; } }
+
+  .rail-footer{
+    padding:16px 18px; margin-top:auto; border-top:1px solid var(--border);
+    font-family:'JetBrains Mono', monospace; font-size:10.5px; color:var(--text-muted);
+    line-height:1.8;
+  }
+  .rail-footer .k{ color:var(--cyan-dim); }
+
+  .cmdbar{
+    display:flex; gap:10px; padding:14px 26px;
+    border-top:1px solid var(--border); flex-shrink:0;
+    background:linear-gradient(0deg, rgba(79,216,255,0.05), transparent);
+  }
+  .cmdbar input{
+    flex:1; background:var(--panel); border:1px solid var(--border);
+    color:var(--text); font-family:'JetBrains Mono', monospace; font-size:13px;
+    padding:12px 16px; border-radius:2px; outline:none; letter-spacing:0.5px;
+  }
+  .cmdbar input:focus{ border-color:var(--border-bright); box-shadow:0 0 0 1px var(--border-bright); }
+  .cmdbar input::placeholder{ color:var(--text-muted); }
+  .cmdbar button{
+    font-family:'Orbitron', sans-serif; font-size:12px; letter-spacing:2px;
+    color:#02090c; background:var(--cyan); border:none; padding:0 26px;
+    border-radius:2px; cursor:pointer; transition:all 0.2s;
+    box-shadow:0 0 16px rgba(79,216,255,0.35);
+  }
+  .cmdbar button:hover{ background:#7ae4ff; }
+  .cmdbar button:disabled{
+    background:var(--panel-2); color:var(--text-muted); cursor:not-allowed; box-shadow:none;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .sweep, .core-pulse, .status-pill.active::before, .agent-card.active .agent-bar-fill{ animation:none !important; }
+  }
+
+  @media (max-width: 820px){
+    .app{ grid-template-columns:1fr; grid-template-rows:auto auto; overflow-y:auto; }
+    .hud-wrap{ height:300px; }
+  }
+</style>
+</head>
+<body>
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="name">A.M.A.D.O.U.</div>
+      <div class="sub">AUTONOMOUS MULTI-AGENT DEEP OPERATIONS UNIT</div>
+    </div>
+    <div class="status-cluster">
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="status-pill" id="statusPill">STANDBY</div>
+    </div>
+  </header>
+
+  <div class="app">
+    <div class="col-main">
+      <div class="hud-wrap">
+        <div class="sweep"></div>
+        <svg class="hud-core" viewBox="0 0 400 400">
+          <circle class="ring" cx="200" cy="200" r="188" stroke-width="1"></circle>
+          <circle class="ring dashed" cx="200" cy="200" r="160" stroke-width="1"></circle>
+          <circle class="ring" cx="200" cy="200" r="140" stroke-width="1" opacity="0.5"></circle>
+
+          <!-- flow arcs: searcher -> analyzer -> writer -> coder -->
+          <path id="arc-1" class="flow-arc" d="M200,60 Q200,200 340,200"></path>
+          <path id="arc-2" class="flow-arc" d="M340,200 Q200,200 200,340"></path>
+          <path id="arc-3" class="flow-arc" d="M200,340 Q200,200 60,200"></path>
+
+          <circle id="core" class="core-pulse" cx="200" cy="200" r="16"></circle>
+
+          <!-- Searcher node (top) -->
+          <g id="node-searcher" class="node-group">
+            <circle class="node-outer" cx="200" cy="60" r="28"></circle>
+            <circle class="node-icon" cx="196" cy="56" r="7" fill="none" stroke-width="2.5"></circle>
+            <line class="node-icon" x1="201" y1="61" x2="208" y2="68" stroke-width="2.5"></line>
+            <text class="node-label" x="200" y="96">SEARCHER</text>
+          </g>
+
+          <!-- Analyzer node (right) -->
+          <g id="node-analyzer" class="node-group">
+            <circle class="node-outer" cx="340" cy="200" r="28"></circle>
+            <rect class="node-icon" x="332" y="192" width="5" height="14" fill="var(--cyan)" stroke="none"></rect>
+            <rect class="node-icon" x="339" y="187" width="5" height="19" fill="var(--cyan)" stroke="none"></rect>
+            <rect class="node-icon" x="346" y="196" width="5" height="10" fill="var(--cyan)" stroke="none"></rect>
+            <text class="node-label" x="340" y="242">ANALYZER</text>
+          </g>
+
+          <!-- Writer node (bottom) -->
+          <g id="node-writer" class="node-group">
+            <circle class="node-outer" cx="200" cy="340" r="28"></circle>
+            <path class="node-icon" fill="var(--cyan)" stroke="none" d="M190 348 L207 331 L212 336 L195 353 L188 355 Z"></path>
+            <text class="node-label" x="200" y="384">WRITER</text>
+          </g>
+
+          <!-- Coder node (left) -->
+          <g id="node-coder" class="node-group">
+            <circle class="node-outer" cx="60" cy="200" r="28"></circle>
+            <path class="node-icon" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                  d="M53 191 L46 200 L53 209 M67 191 L74 200 L67 209"></path>
+            <text class="node-label" x="60" y="242">CODER</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="panel-header">
+        <span>LIVE TELEMETRY</span>
+        <span id="taskCount" style="font-family:'JetBrains Mono',monospace; font-size:10px;"></span>
+      </div>
+      <div class="console" id="console">
+        <div class="empty">awaiting directive...</div>
+      </div>
+
+      <div class="report" id="reportPanel">
+        <div class="panel-header">
+          <span>COMPILED REPORT</span>
+          <button class="dl-btn" id="downloadBtn">↓ DOWNLOAD .TXT</button>
+        </div>
+        <div class="report-body" id="reportBody"></div>
+      </div>
+
+      <div class="code-panel" id="codePanel">
+        <div class="panel-header">
+          <span>GENERATED CODE — DR. CODER</span>
+          <span class="exec-note">runs locally on your machine — nothing executes until you click RUN</span>
+        </div>
+        <div class="code-body" id="codeBody"></div>
+        <div class="code-actions">
+          <button class="run-btn" id="runBtn">▶ RUN CODE</button>
+          <button class="skip-btn" id="skipBtn">SKIP</button>
+        </div>
+        <div class="exec-output" id="execOutput"></div>
+      </div>
+    </div>
+
+    <div class="col-rail">
+      <div class="agent-card" id="card-searcher">
+        <div class="agent-top">
+          <span class="agent-name">SEARCHER</span>
+          <span class="agent-state">IDLE</span>
+        </div>
+        <div class="agent-role">Dr. Researcher — sourcing &amp; reconnaissance</div>
+        <div class="agent-bar"><div class="agent-bar-fill"></div></div>
+      </div>
+      <div class="agent-card" id="card-analyzer">
+        <div class="agent-top">
+          <span class="agent-name">ANALYZER</span>
+          <span class="agent-state">IDLE</span>
+        </div>
+        <div class="agent-role">Dr. Analyst — pattern &amp; contradiction detection</div>
+        <div class="agent-bar"><div class="agent-bar-fill"></div></div>
+      </div>
+      <div class="agent-card" id="card-writer">
+        <div class="agent-top">
+          <span class="agent-name">WRITER</span>
+          <span class="agent-state">IDLE</span>
+        </div>
+        <div class="agent-role">Dr. Writer — synthesis &amp; report compilation</div>
+        <div class="agent-bar"><div class="agent-bar-fill"></div></div>
+      </div>
+      <div class="agent-card" id="card-coder">
+        <div class="agent-top">
+          <span class="agent-name">CODER</span>
+          <span class="agent-state">IDLE</span>
+        </div>
+        <div class="agent-role">Dr. Coder — writes a demo script (needs your confirmation to run)</div>
+        <div class="agent-bar"><div class="agent-bar-fill"></div></div>
+      </div>
+
+      <div class="rail-footer" id="railFooter">
+        <div><span class="k">MODEL</span> —</div>
+        <div><span class="k">SESSIONS</span> 0</div>
+        <div><span class="k">LAST RUN</span> —</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cmdbar">
+    <input id="topicInput" type="text" placeholder="ENTER RESEARCH DIRECTIVE..." autocomplete="off">
+    <button id="initBtn">INITIATE</button>
+  </div>
+
+<script>
+  const els = {
+    clock: document.getElementById('clock'),
+    statusPill: document.getElementById('statusPill'),
+    console: document.getElementById('console'),
+    reportPanel: document.getElementById('reportPanel'),
+    reportBody: document.getElementById('reportBody'),
+    downloadBtn: document.getElementById('downloadBtn'),
+    codePanel: document.getElementById('codePanel'),
+    codeBody: document.getElementById('codeBody'),
+    runBtn: document.getElementById('runBtn'),
+    skipBtn: document.getElementById('skipBtn'),
+    execOutput: document.getElementById('execOutput'),
+    topicInput: document.getElementById('topicInput'),
+    initBtn: document.getElementById('initBtn'),
+    core: document.getElementById('core'),
+    railFooter: document.getElementById('railFooter'),
+    taskCount: document.getElementById('taskCount'),
+  };
+
+  const agents = ['searcher', 'analyzer', 'writer', 'coder'];
+  const nodes = {}, cards = {};
+  agents.forEach(a => {
+    nodes[a] = document.getElementById('node-' + a);
+    cards[a] = document.getElementById('card-' + a);
+  });
+  const arcs = {
+    1: document.getElementById('arc-1'),
+    2: document.getElementById('arc-2'),
+    3: document.getElementById('arc-3'),
+  };
+  const arcForAgent = { analyzer: 1, writer: 2, coder: 3 };
+
+  let sessions = 0, lastFilename = null, currentReport = '', currentCode = '';
+
+  function tickClock(){
+    const now = new Date();
+    els.clock.textContent = now.toTimeString().slice(0,8);
+  }
+  setInterval(tickClock, 1000); tickClock();
+
+  function setStatus(text, cls){
+    els.statusPill.textContent = text;
+    els.statusPill.className = 'status-pill' + (cls ? ' ' + cls : '');
+  }
+
+  function resetAgents(){
+    agents.forEach(a => {
+      nodes[a].className.baseVal = 'node-group';
+      cards[a].className = 'agent-card';
+      cards[a].querySelector('.agent-state').textContent = 'IDLE';
+    });
+    Object.values(arcs).forEach(arc => arc.classList.remove('flowing'));
+    els.core.classList.remove('active');
+  }
+
+  function setAgentState(agent, state){
+    agents.forEach(a => {
+      const isTarget = a === agent;
+      const node = nodes[a], card = cards[a];
+      if (state === 'active' && isTarget){
+        node.className.baseVal = 'node-group active';
+        card.className = 'agent-card active';
+        card.querySelector('.agent-state').textContent = 'ACTIVE';
+      } else if (state === 'active' && agents.indexOf(a) < agents.indexOf(agent)){
+        node.className.baseVal = 'node-group done';
+        card.className = 'agent-card done';
+        card.querySelector('.agent-state').textContent = 'COMPLETE';
+      }
+    });
+    els.core.classList.toggle('active', state === 'active');
+  }
+
+  function flowArc(agent){
+    const which = arcForAgent[agent];
+    if (!which) return;
+    arcs[which].classList.add('flowing');
+    setTimeout(() => arcs[which].classList.remove('flowing'), 900);
+  }
+
+  function log(text, cls){
+    const empty = els.console.querySelector('.empty');
+    if (empty) empty.remove();
+    const line = document.createElement('div');
+    line.className = 'line' + (cls ? ' ' + cls : '');
+    line.textContent = text;
+    els.console.appendChild(line);
+    els.console.scrollTop = els.console.scrollHeight;
+  }
+
+  function clearConsole(){
+    els.console.innerHTML = '';
+  }
+
+  function onPhase(phase, agent){
+    if (phase === 'searching'){
+      setStatus('SEARCHING', 'active');
+      setAgentState('searcher', 'active');
+    } else if (phase === 'analyzing'){
+      setStatus('ANALYZING', 'active');
+      flowArc('analyzer');
+      setAgentState('analyzer', 'active');
+    } else if (phase === 'writing'){
+      setStatus('WRITING', 'active');
+      flowArc('writer');
+      setAgentState('writer', 'active');
+    } else if (phase === 'coding'){
+      setStatus('CODING', 'active');
+      flowArc('coder');
+      setAgentState('coder', 'active');
+    } else if (phase === 'complete'){
+      setStatus('COMPLETE', 'complete');
+      agents.forEach(a => {
+        nodes[a].className.baseVal = 'node-group done';
+        cards[a].className = 'agent-card done';
+        cards[a].querySelector('.agent-state').textContent = 'COMPLETE';
+      });
+      els.core.classList.remove('active');
+    }
+  }
+
+  function resetCodePanel(){
+    els.codePanel.classList.remove('show');
+    els.codeBody.textContent = '';
+    els.execOutput.classList.remove('show');
+    els.execOutput.innerHTML = '';
+    els.runBtn.disabled = false;
+    els.runBtn.textContent = '▶ RUN CODE';
+    currentCode = '';
+  }
+
+  function startRun(){
+    const topic = els.topicInput.value.trim() || 'artificial intelligence';
+    els.initBtn.disabled = true;
+    els.topicInput.disabled = true;
+    els.reportPanel.classList.remove('show');
+    resetCodePanel();
+    clearConsole();
+    resetAgents();
+    setStatus('INITIALIZING', 'active');
+
+    fetch('/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({topic})
+    }).then(r => r.json()).then(data => {
+      if (!data.ok){
+        log(data.error || 'Failed to start job', 'err');
+        setStatus('ERROR', 'error');
+        els.initBtn.disabled = false;
+        els.topicInput.disabled = false;
+        return;
+      }
+      const es = new EventSource('/stream/' + data.job_id);
+      es.onmessage = (e) => {
+        const evt = JSON.parse(e.data);
+        if (evt.type === 'log'){
+          log(evt.text, evt.text.startsWith('===') ? 'hi' : '');
+        } else if (evt.type === 'phase'){
+          onPhase(evt.phase, evt.agent);
+        } else if (evt.type === 'report'){
+          currentReport = evt.text;
+          lastFilename = evt.filename;
+          els.reportBody.textContent = evt.text;
+          els.reportPanel.classList.add('show');
+          sessions += 1;
+          els.railFooter.innerHTML =
+            '<div><span class="k">MODEL</span> NVIDIA NIM</div>' +
+            '<div><span class="k">SESSIONS</span> ' + sessions + '</div>' +
+            '<div><span class="k">LAST RUN</span> ' + new Date().toTimeString().slice(0,8) + '</div>';
+        } else if (evt.type === 'code'){
+          currentCode = evt.text;
+          els.codeBody.textContent = evt.text;
+          els.codePanel.classList.add('show');
+        } else if (evt.type === 'error'){
+          log('FATAL: ' + evt.text, 'err');
+          setStatus('ERROR', 'error');
+        } else if (evt.type === 'done'){
+          es.close();
+          els.initBtn.disabled = false;
+          els.topicInput.disabled = false;
+        }
+      };
+      es.onerror = () => {
+        es.close();
+        els.initBtn.disabled = false;
+        els.topicInput.disabled = false;
+      };
+    }).catch(err => {
+      log('Connection error: ' + err, 'err');
+      setStatus('ERROR', 'error');
+      els.initBtn.disabled = false;
+      els.topicInput.disabled = false;
+    });
+  }
+
+  els.initBtn.addEventListener('click', startRun);
+  els.topicInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') startRun();
+  });
+
+  els.downloadBtn.addEventListener('click', () => {
+    if (!currentReport) return;
+    const blob = new Blob([currentReport], {type: 'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = lastFilename || 'report.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  els.skipBtn.addEventListener('click', () => {
+    els.codePanel.classList.remove('show');
+  });
+
+  els.runBtn.addEventListener('click', () => {
+    if (!currentCode) return;
+    els.runBtn.disabled = true;
+    els.runBtn.textContent = 'RUNNING...';
+    els.execOutput.classList.add('show');
+    els.execOutput.innerHTML = '<div class="meta">Executing...</div>';
+
+    fetch('/execute', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: currentCode})
+    }).then(r => r.json()).then(data => {
+      els.runBtn.disabled = false;
+      els.runBtn.textContent = '▶ RUN CODE';
+      if (!data.ok){
+        els.execOutput.innerHTML = '<div class="stderr">Execution failed: ' + (data.error || 'unknown error') + '</div>';
+        return;
+      }
+      let html = '<div class="meta">Exit code: ' + data.returncode + '</div>';
+      if (data.stdout) html += '<div class="stdout">' + escapeHtml(data.stdout) + '</div>';
+      if (data.stderr) html += '<div class="stderr">' + escapeHtml(data.stderr) + '</div>';
+      if (!data.stdout && !data.stderr) html += '<div class="meta">(no output)</div>';
+      els.execOutput.innerHTML = html;
+    }).catch(err => {
+      els.runBtn.disabled = false;
+      els.runBtn.textContent = '▶ RUN CODE';
+      els.execOutput.innerHTML = '<div class="stderr">Connection error: ' + err + '</div>';
+    });
+  });
+
+  function escapeHtml(s){
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+</script>
+</body>
+</html>
